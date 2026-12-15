@@ -25,6 +25,10 @@ on:
         description: Optional low-pass cut-off in Hz applied to the data before ERA (empty = none)
         type: string
         default: ''
+      band_hi:
+        description: Upper edge in Hz of the band for the in-band error (lower edge 100 Hz)
+        type: string
+        default: '1000'
       save_model_order:
         description: Optional order whose A, B, C are stored as .npz (empty = none)
         type: string
@@ -43,6 +47,7 @@ jobs:
       ORDERS: ${{ inputs.orders }}
       SAVE_R: ${{ inputs.save_model_order }}
       LOWPASS: ${{ inputs.lowpass_hz }}
+      BAND_HI: ${{ inputs.band_hi }}
       RANDOMIZED: ${{ inputs.randomized }}
       TAG: ${{ inputs.scenario }}-${{ inputs.subset }}${{ inputs.randomized && '-rand' || '' }}${{ inputs.lowpass_hz != '' && format('-lp{0}', inputs.lowpass_hz) || '' }}
     steps:
@@ -74,7 +79,7 @@ jobs:
           if [ -n "$LOWPASS" ]; then extra+=(--lowpass-hz "$LOWPASS"); fi
           # shellcheck disable=SC2086
           python scripts/run_era.py --data-dir data --scenario "$SCENARIO" --subset "$SUBSET" \
-            --orders $ORDERS --out "results/era-$TAG.csv" "${extra[@]}"
+            --orders $ORDERS --band 100 "$BAND_HI" --out "results/era-$TAG.csv" "${extra[@]}"
           free -g
           cat "results/era-$TAG.csv"
 
