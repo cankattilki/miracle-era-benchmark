@@ -33,6 +33,14 @@ on:
         description: Upper edge in Hz of the band for the in-band error (lower edge 100 Hz)
         type: string
         default: '1000'
+      num_left:
+        description: Optional number of tangential output directions (empty = none)
+        type: string
+        default: ''
+      num_right:
+        description: Optional number of tangential input directions (empty = none)
+        type: string
+        default: ''
       save_model_order:
         description: Optional order whose A, B, C are stored as .npz (empty = none)
         type: string
@@ -54,7 +62,9 @@ jobs:
       BAND_HI: ${{ inputs.band_hi }}
       TRANSITION: ${{ inputs.lowpass_transition_hz }}
       RANDOMIZED: ${{ inputs.randomized }}
-      TAG: ${{ inputs.scenario }}-${{ inputs.subset }}${{ inputs.randomized && '-rand' || '' }}${{ inputs.lowpass_hz != '' && format('-lp{0}-tr{1}', inputs.lowpass_hz, inputs.lowpass_transition_hz) || '' }}
+      NUM_LEFT: ${{ inputs.num_left }}
+      NUM_RIGHT: ${{ inputs.num_right }}
+      TAG: ${{ inputs.scenario }}-${{ inputs.subset }}${{ inputs.randomized && '-rand' || '' }}${{ inputs.lowpass_hz != '' && format('-lp{0}-tr{1}', inputs.lowpass_hz, inputs.lowpass_transition_hz) || '' }}${{ inputs.num_left != '' && format('-nl{0}', inputs.num_left) || '' }}${{ inputs.num_right != '' && format('-nr{0}', inputs.num_right) || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
@@ -81,6 +91,8 @@ jobs:
           extra=()
           if [ -n "$SAVE_R" ]; then extra=(--save-model "$SAVE_R" "results/era-$TAG-r$SAVE_R.npz"); fi
           if [ "$RANDOMIZED" = true ]; then extra+=(--randomized); fi
+          if [ -n "$NUM_LEFT" ]; then extra+=(--num-left "$NUM_LEFT"); fi
+          if [ -n "$NUM_RIGHT" ]; then extra+=(--num-right "$NUM_RIGHT"); fi
           if [ -n "$LOWPASS" ]; then extra+=(--lowpass-hz "$LOWPASS" --lowpass-transition-hz "$TRANSITION"); fi
           # shellcheck disable=SC2086
           python scripts/run_era.py --data-dir data --scenario "$SCENARIO" --subset "$SUBSET" \
