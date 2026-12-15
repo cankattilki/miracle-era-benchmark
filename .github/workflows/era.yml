@@ -17,6 +17,10 @@ on:
         description: Reduced orders (space-separated)
         type: string
         default: '100 400 800'
+      lowpass_hz:
+        description: Optional low-pass cut-off in Hz applied to the data before ERA (empty = none)
+        type: string
+        default: ''
       save_model_order:
         description: Optional order whose A, B, C are stored as .npz (empty = none)
         type: string
@@ -34,7 +38,8 @@ jobs:
       SUBSET: ${{ inputs.subset }}
       ORDERS: ${{ inputs.orders }}
       SAVE_R: ${{ inputs.save_model_order }}
-      TAG: ${{ inputs.scenario }}-${{ inputs.subset }}
+      LOWPASS: ${{ inputs.lowpass_hz }}
+      TAG: ${{ inputs.scenario }}-${{ inputs.subset }}${{ inputs.lowpass_hz != '' && format('-lp{0}', inputs.lowpass_hz) || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
@@ -60,6 +65,7 @@ jobs:
           nproc
           extra=()
           if [ -n "$SAVE_R" ]; then extra=(--save-model "$SAVE_R" "results/era-$TAG-r$SAVE_R.npz"); fi
+          if [ -n "$LOWPASS" ]; then extra+=(--lowpass-hz "$LOWPASS"); fi
           # shellcheck disable=SC2086
           python scripts/run_era.py --data-dir data --scenario "$SCENARIO" --subset "$SUBSET" \
             --orders $ORDERS --out "results/era-$TAG.csv" "${extra[@]}"
