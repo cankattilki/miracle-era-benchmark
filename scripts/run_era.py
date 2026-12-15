@@ -14,7 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import numpy as np  # noqa: E402
-from pymor.reductors.era import ERAReductor  # noqa: E402
+from pymor.reductors.era import ERAReductor, RandomizedERAReductor  # noqa: E402
 
 from miracle_bench import (SUBSETS, band_error, impulse_response, load_subset, lowpass,  # noqa: E402
                            third_octave_difference, to_db)
@@ -37,6 +37,8 @@ def main():
     ap.add_argument('--subset', default='small', choices=sorted(SUBSETS))
     ap.add_argument('--orders', type=int, nargs='+', required=True)
     ap.add_argument('--out', required=True, help='output csv file')
+    ap.add_argument('--randomized', action='store_true',
+                    help='use pyMOR''s RandomizedERAReductor (default settings) instead of ERAReductor')
     ap.add_argument('--lowpass-hz', type=float, help='identify from data low-pass filtered at this frequency')
     ap.add_argument('--band', type=float, nargs=2, default=[100., 1000.], metavar=('LO', 'HI'),
                     help='band of the in-band error in Hz; third-octave levels are compared above HI')
@@ -50,15 +52,16 @@ def main():
 
     t0 = time.perf_counter()
     fit_data = lowpass(data, fs, args.lowpass_hz) if args.lowpass_hz else data
-    era = ERAReductor(fit_data, sampling_time=1 / fs, force_stability=True)
-    print(f'ERAReductor set up in {time.perf_counter() - t0:.1f} s', flush=True)
+    reductor = RandomizedERAReductor if args.randomized else ERAReductor
+    era = reductor(fit_data, sampling_time=1 / fs, force_stability=True)
+    print(f'{reductor.__name__} set up in {time.perf_counter() - t0:.1f} s', flush=True)
 
     save_r = int(args.save_model[0]) if args.save_model else None
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(out, 'w', newline='') as f:
         w = csv.writer(f)
-        w.writerow(['scenario', 'subset', 'lowpass_hz', 'order', 'err_pct', 'err_db', 'band_err_pct',
+        w.writerow(['scenario', 'subset', 'reductor', 'lowpass_hz', 'order', 'err_pct', 'err_db', 'band_err_pct',
                     'third_octave_median_db', 'third_octave_array_db', 'spectral_radius', 'seconds', 'peak_rss_mb'])
         for r in sorted(set(args.orders) | ({save_r} if save_r else set())):
             t0 = time.perf_counter()
@@ -77,7 +80,7 @@ def main():
             if r not in args.orders:
                 continue
             mem = peak_rss_mb()
-            w.writerow([args.scenario, args.subset, args.lowpass_hz or '', r, f'{100 * err:.6f}', f'{to_db(err):.3f}',
+            w.writerow([args.scenario, args.subset, reductor.__name__, args.lowpass_hz or '', r, f'{100 * err:.6f}', f'{to_db(err):.3f}',
                         f'{100 * band:.6f}', f'{to["median_pair_rms_db"]:.4f}', f'{to["array_rms_db"]:.4f}',
                         f'{rho:.6f}', f'{sec:.1f}', mem])
             f.flush()

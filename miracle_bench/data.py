@@ -60,6 +60,8 @@ SUBSETS = {
     'small': {'mics': [1, 22, 43, 64], 'n_side': 4, 'samples': (69, 640)},
     '8x121': {'mics': np.round(np.linspace(1, 64, 8)).astype(int).tolist(), 'n_side': 11,
               'samples': (69, 640)},
+    '16x529': {'mics': [1, 5, 9, 14, 18, 22, 26, 30, 35, 39, 43, 47, 51, 56, 60, 64], 'n_side': 23,
+               'samples': (69, 640)},
 }
 
 
