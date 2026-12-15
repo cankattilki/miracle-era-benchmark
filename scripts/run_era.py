@@ -39,11 +39,6 @@ def main():
     ap.add_argument('--out', required=True, help='output csv file')
     ap.add_argument('--randomized', action='store_true',
                     help='use pyMOR''s RandomizedERAReductor (default settings) instead of ERAReductor')
-    ap.add_argument('--num-left', type=int, metavar='N',
-                    help='tangential projection of the outputs onto N directions (pyMOR''s num_left)')
-    ap.add_argument('--num-right', type=int, metavar='N',
-                    help='tangential projection of the inputs onto N directions (pyMOR''s num_right); the model '
-                         'keeps all inputs, its B has rank at most N')
     ap.add_argument('--lowpass-hz', type=float, help='identify from data low-pass filtered at this frequency')
     ap.add_argument('--lowpass-transition-hz', type=float, default=200.,
                     help='width of the raised-cosine roll-off of the low-pass above its cut-off')
@@ -60,12 +55,7 @@ def main():
     t0 = time.perf_counter()
     fit_data = lowpass(data, fs, args.lowpass_hz, args.lowpass_transition_hz) if args.lowpass_hz else data
     reductor = RandomizedERAReductor if args.randomized else ERAReductor
-    # RandomizedERAReductor takes the tangential directions in the constructor, ERAReductor in reduce()
-    tangential = {k: v for k, v in [('num_left', args.num_left), ('num_right', args.num_right)] if v is not None}
-    if args.randomized:
-        era = reductor(fit_data, sampling_time=1 / fs, force_stability=True, **tangential)
-    else:
-        era = reductor(fit_data, sampling_time=1 / fs, force_stability=True)
+    era = reductor(fit_data, sampling_time=1 / fs, force_stability=True)
     print(f'{reductor.__name__} set up in {time.perf_counter() - t0:.1f} s', flush=True)
 
     save_r = int(args.save_model[0]) if args.save_model else None
@@ -73,11 +63,11 @@ def main():
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(out, 'w', newline='') as f:
         w = csv.writer(f)
-        w.writerow(['scenario', 'subset', 'reductor', 'lowpass_hz', 'num_left', 'num_right', 'order', 'err_pct', 'err_db', 'band_err_pct',
+        w.writerow(['scenario', 'subset', 'reductor', 'lowpass_hz', 'order', 'err_pct', 'err_db', 'band_err_pct',
                     'third_octave_median_db', 'third_octave_array_db', 'spectral_radius', 'seconds', 'peak_rss_mb'])
         for r in sorted(set(args.orders) | ({save_r} if save_r else set())):
             t0 = time.perf_counter()
-            rom = era.reduce(r) if args.randomized else era.reduce(r, **tangential)
+            rom = era.reduce(r)
             h = impulse_response(rom, len(data))
             err = np.linalg.norm(data - h) / np.linalg.norm(data)
             band = band_error(h, data, fs, args.band)
@@ -92,8 +82,7 @@ def main():
             if r not in args.orders:
                 continue
             mem = peak_rss_mb()
-            w.writerow([args.scenario, args.subset, reductor.__name__, args.lowpass_hz or '',
-                        args.num_left or '', args.num_right or '', r, f'{100 * err:.6f}', f'{to_db(err):.3f}',
+            w.writerow([args.scenario, args.subset, reductor.__name__, args.lowpass_hz or '', r, f'{100 * err:.6f}', f'{to_db(err):.3f}',
                         f'{100 * band:.6f}', f'{to["median_pair_rms_db"]:.4f}', f'{to["array_rms_db"]:.4f}',
                         f'{rho:.6f}', f'{sec:.1f}', mem])
             f.flush()

@@ -90,7 +90,3 @@ Code: BSD 2-Clause (see `LICENSE`). Data: CC BY-NC-SA 4.0 (see the DepositOnce r
 `scripts/run_era.py --lowpass-hz 1000` identifies the model from low-pass filtered data. Every model is scored
 against the original data: full-band relative error, relative error in `--band` (default 100 Hz to 1 kHz) and
 third-octave level differences above the band.
-
-`--num-left N` / `--num-right N` use pyMOR's tangential projection of the outputs / inputs onto `N` directions
-(constructor arguments of `RandomizedERAReductor` with `--randomized`, arguments of `ERAReductor.reduce` otherwise);
-the model keeps all outputs and inputs.
