@@ -40,6 +40,8 @@ def main():
     ap.add_argument('--randomized', action='store_true',
                     help='use pyMOR''s RandomizedERAReductor (default settings) instead of ERAReductor')
     ap.add_argument('--lowpass-hz', type=float, help='identify from data low-pass filtered at this frequency')
+    ap.add_argument('--lowpass-transition-hz', type=float, default=200.,
+                    help='width of the raised-cosine roll-off of the low-pass above its cut-off')
     ap.add_argument('--band', type=float, nargs=2, default=[100., 1000.], metavar=('LO', 'HI'),
                     help='band of the in-band error in Hz; third-octave levels are compared above HI')
     ap.add_argument('--save-model', nargs=2, metavar=('R', 'PATH'),
@@ -51,7 +53,7 @@ def main():
           f'sources {sources[0]}..{sources[-1]}', flush=True)
 
     t0 = time.perf_counter()
-    fit_data = lowpass(data, fs, args.lowpass_hz) if args.lowpass_hz else data
+    fit_data = lowpass(data, fs, args.lowpass_hz, args.lowpass_transition_hz) if args.lowpass_hz else data
     reductor = RandomizedERAReductor if args.randomized else ERAReductor
     era = reductor(fit_data, sampling_time=1 / fs, force_stability=True)
     print(f'{reductor.__name__} set up in {time.perf_counter() - t0:.1f} s', flush=True)

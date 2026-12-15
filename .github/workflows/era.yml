@@ -25,6 +25,10 @@ on:
         description: Optional low-pass cut-off in Hz applied to the data before ERA (empty = none)
         type: string
         default: ''
+      lowpass_transition_hz:
+        description: Roll-off width of the low-pass in Hz
+        type: string
+        default: '200'
       band_hi:
         description: Upper edge in Hz of the band for the in-band error (lower edge 100 Hz)
         type: string
@@ -48,8 +52,9 @@ jobs:
       SAVE_R: ${{ inputs.save_model_order }}
       LOWPASS: ${{ inputs.lowpass_hz }}
       BAND_HI: ${{ inputs.band_hi }}
+      TRANSITION: ${{ inputs.lowpass_transition_hz }}
       RANDOMIZED: ${{ inputs.randomized }}
-      TAG: ${{ inputs.scenario }}-${{ inputs.subset }}${{ inputs.randomized && '-rand' || '' }}${{ inputs.lowpass_hz != '' && format('-lp{0}', inputs.lowpass_hz) || '' }}
+      TAG: ${{ inputs.scenario }}-${{ inputs.subset }}${{ inputs.randomized && '-rand' || '' }}${{ inputs.lowpass_hz != '' && format('-lp{0}-tr{1}', inputs.lowpass_hz, inputs.lowpass_transition_hz) || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
@@ -76,7 +81,7 @@ jobs:
           extra=()
           if [ -n "$SAVE_R" ]; then extra=(--save-model "$SAVE_R" "results/era-$TAG-r$SAVE_R.npz"); fi
           if [ "$RANDOMIZED" = true ]; then extra+=(--randomized); fi
-          if [ -n "$LOWPASS" ]; then extra+=(--lowpass-hz "$LOWPASS"); fi
+          if [ -n "$LOWPASS" ]; then extra+=(--lowpass-hz "$LOWPASS" --lowpass-transition-hz "$TRANSITION"); fi
           # shellcheck disable=SC2086
           python scripts/run_era.py --data-dir data --scenario "$SCENARIO" --subset "$SUBSET" \
             --orders $ORDERS --band 100 "$BAND_HI" --out "results/era-$TAG.csv" "${extra[@]}"
