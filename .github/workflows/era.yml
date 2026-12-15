@@ -1,0 +1,74 @@
+name: era
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: MIRACLE scenario
+        type: choice
+        options: [R2, A1, A2, D1]
+        default: R2
+      subset:
+        description: Named subset
+        type: choice
+        options: [small, 8x121]
+        default: small
+      orders:
+        description: Reduced orders (space-separated)
+        type: string
+        default: '100 400 800'
+      save_model_order:
+        description: Optional order whose A, B, C are stored as .npz (empty = none)
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  era:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      SCENARIO: ${{ inputs.scenario }}
+      SUBSET: ${{ inputs.subset }}
+      ORDERS: ${{ inputs.orders }}
+      SAVE_R: ${{ inputs.save_model_order }}
+      TAG: ${{ inputs.scenario }}-${{ inputs.subset }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - run: pip install -e .
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: data/${{ inputs.scenario }}.h5
+          key: miracle-${{ inputs.scenario }}-depositonce-26877
+
+      - name: Download data (skipped if cached)
+        run: python scripts/download_data.py "$SCENARIO" --data-dir data
+
+      - name: Run ERA
+        run: |
+          free -g
+          nproc
+          extra=()
+          if [ -n "$SAVE_R" ]; then extra=(--save-model "$SAVE_R" "results/era-$TAG-r$SAVE_R.npz"); fi
+          # shellcheck disable=SC2086
+          python scripts/run_era.py --data-dir data --scenario "$SCENARIO" --subset "$SUBSET" \
+            --orders $ORDERS --out "results/era-$TAG.csv" "${extra[@]}"
+          free -g
+          cat "results/era-$TAG.csv"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: era-${{ env.TAG }}-${{ github.run_id }}
+          path: results/
+          if-no-files-found: warn

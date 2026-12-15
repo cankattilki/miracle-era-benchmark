@@ -1,0 +1,21 @@
+# data
+data/
+*.h5
+*.hdf5
+*.sofa
+*.npz
+*.part
+
+# results
+results/
+*.csv
+
+# caches
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.venv/
+venv/
